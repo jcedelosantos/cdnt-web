@@ -2,10 +2,12 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Building2, Home, Layers, Minus, Plus, Ruler, Camera } from 'lucide-react'
+import { Building2, Home, Layers, Minus, Network, Plus, Ruler, Camera } from 'lucide-react'
 import { FormularioContacto, Navegacion, Pasos, Resultado, opcionClass as opcion, useSolicitud } from './estimador-comun'
 
 type Distancia = 'corta' | 'media' | 'larga'
+// 'existente': el cliente ya tiene el cableado; se cotizan solo equipos e instalación
+type Cableado = Distancia | 'existente'
 type Instalacion = 'interior' | 'exterior' | 'mixta'
 
 const INSTALACIONES: { valor: Instalacion; titulo: string; detalle: string; icon: typeof Home }[] = [
@@ -14,10 +16,11 @@ const INSTALACIONES: { valor: Instalacion; titulo: string; detalle: string; icon
   { valor: 'mixta', titulo: 'Ambos', detalle: 'Cámaras dentro y fuera', icon: Layers },
 ]
 
-const DISTANCIAS: { valor: Distancia; titulo: string; detalle: string }[] = [
-  { valor: 'corta', titulo: 'Corta', detalle: 'Menos de 20 m del lugar donde irá el grabador' },
-  { valor: 'media', titulo: 'Media', detalle: 'Entre 20 y 50 m' },
-  { valor: 'larga', titulo: 'Larga', detalle: 'Más de 50 m (naves, parqueos grandes)' },
+const DISTANCIAS: { valor: Cableado; titulo: string; detalle: string; icon: typeof Ruler }[] = [
+  { valor: 'corta', titulo: 'Cableado nuevo, distancia corta', detalle: 'Menos de 20 m del lugar donde irá el grabador', icon: Ruler },
+  { valor: 'media', titulo: 'Cableado nuevo, distancia media', detalle: 'Entre 20 y 50 m', icon: Ruler },
+  { valor: 'larga', titulo: 'Cableado nuevo, distancia larga', detalle: 'Más de 50 m (naves, parqueos grandes)', icon: Ruler },
+  { valor: 'existente', titulo: 'Ya tengo el cableado', detalle: 'Solo equipos e instalación: cada cámara ya tiene su cable', icon: Network },
 ]
 
 const PRESETS = [4, 8, 16]
@@ -26,14 +29,16 @@ export function EstimadorCctv({ onElegirArea }: { onElegirArea?: () => void }) {
   const [paso, setPaso] = useState(0)
   const [camaras, setCamaras] = useState(8)
   const [instalacion, setInstalacion] = useState<Instalacion | null>(null)
-  const [distancia, setDistancia] = useState<Distancia | null>(null)
+  const [distancia, setDistancia] = useState<Cableado | null>(null)
   const solicitud = useSolicitud('cctv')
 
-  const pasos = ['Cámaras', 'Ubicación', 'Distancia', 'Tus datos']
+  const pasos = ['Cámaras', 'Ubicación', 'Cableado', 'Tus datos']
   const puedeSeguir = [camaras >= 1, !!instalacion, !!distancia][paso] ?? true
 
   const enviar = async () => {
-    if (await solicitud.enviar({ camaras, instalacion, distancia })) setPaso(4)
+    const existente = distancia === 'existente'
+    const entrada = { camaras, instalacion, distancia: existente ? 'corta' : distancia, cableado: existente ? 'existente' : 'nuevo' }
+    if (await solicitud.enviar(entrada)) setPaso(4)
   }
 
   return (
@@ -119,10 +124,10 @@ export function EstimadorCctv({ onElegirArea }: { onElegirArea?: () => void }) {
 
             {paso === 2 && (
               <fieldset>
-                <legend className="font-display text-2xl font-bold text-gray-900">¿Qué tan lejos estarán las cámaras?</legend>
-                <p className="mt-2 text-gray-600">Distancia promedio desde el punto donde irá el grabador (NVR).</p>
+                <legend className="font-display text-2xl font-bold text-gray-900">¿Hay que hacer el cableado?</legend>
+                <p className="mt-2 text-gray-600">Si es nuevo, elige la distancia promedio desde donde irá el grabador (NVR).</p>
                 <div className="mt-6 space-y-3">
-                  {DISTANCIAS.map(({ valor, titulo, detalle }) => (
+                  {DISTANCIAS.map(({ valor, titulo, detalle, icon: Icon }) => (
                     <button
                       key={valor}
                       type="button"
@@ -130,7 +135,7 @@ export function EstimadorCctv({ onElegirArea }: { onElegirArea?: () => void }) {
                       onClick={() => setDistancia(valor)}
                       className={`${opcion(distancia === valor)} flex items-center gap-4`}
                     >
-                      <Ruler className="w-6 h-6 text-brand flex-shrink-0" aria-hidden="true" />
+                      <Icon className="w-6 h-6 text-brand flex-shrink-0" aria-hidden="true" />
                       <span>
                         <span className="block font-semibold text-gray-900">{titulo}</span>
                         <span className="block text-sm text-gray-600">{detalle}</span>
@@ -146,7 +151,7 @@ export function EstimadorCctv({ onElegirArea }: { onElegirArea?: () => void }) {
             {paso === 4 && (
               <Resultado
                 rango={solicitud.rango}
-                descripcion={`Tu sistema de ${camaras} ${camaras === 1 ? 'cámara' : 'cámaras'}`}
+                descripcion={`Tu sistema de ${camaras} ${camaras === 1 ? 'cámara' : 'cámaras'}${distancia === 'existente' ? ' (equipos e instalación)' : ''}`}
                 aclaracion="Es un estimado orientativo. El precio final depende de la visita técnica (recorridos, altura, marca de los equipos). Te contactaremos pronto para afinarlo."
                 whatsapp={`Hola, hice el estimado de CCTV en la web (${camaras} cámaras) y me gustaría coordinar una visita.`}
               />

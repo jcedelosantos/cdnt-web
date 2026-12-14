@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Building, LayoutGrid, Minus, Plus, Users, Warehouse, Wifi } from 'lucide-react'
+import { Building, Cable, LayoutGrid, Minus, Network, Plus, Users, Warehouse, Wifi } from 'lucide-react'
 import { FormularioContacto, Navegacion, Pasos, Resultado, opcionClass as opcion, useSolicitud } from './estimador-comun'
 
 type Espacio = 'abierto' | 'paredes' | 'nave'
@@ -21,6 +21,14 @@ const PERSONAS: { valor: Personas; titulo: string }[] = [
   { valor: '150', titulo: 'Más de 100 personas' },
 ]
 
+// 'existente': ya hay un cable en cada lugar de AP; se cotizan solo equipos e instalación
+type Cableado = 'nuevo' | 'existente'
+
+const CABLEADOS: { valor: Cableado; titulo: string; detalle: string; icon: typeof Cable }[] = [
+  { valor: 'nuevo', titulo: 'Sí, cableado nuevo', detalle: 'Incluimos el cable de cada access point', icon: Cable },
+  { valor: 'existente', titulo: 'No, ya tengo el cableado', detalle: 'Solo equipos e instalación', icon: Network },
+]
+
 const PRESETS = [150, 400, 1000]
 const MIN = 50
 const MAX = 5000
@@ -31,18 +39,19 @@ export function EstimadorWifi({ onElegirArea }: { onElegirArea?: () => void }) {
   const [metros, setMetros] = useState(400)
   const [espacio, setEspacio] = useState<Espacio | null>(null)
   const [personas, setPersonas] = useState<Personas | null>(null)
+  const [cableado, setCableado] = useState<Cableado | null>(null)
   const solicitud = useSolicitud('wifi')
 
-  const pasos = ['Área', 'Tipo de espacio', 'Personas', 'Tus datos']
-  const puedeSeguir = [metros >= MIN, !!espacio, !!personas][paso] ?? true
+  const pasos = ['Área', 'Tipo de espacio', 'Personas', 'Cableado', 'Tus datos']
+  const puedeSeguir = [metros >= MIN, !!espacio, !!personas, !!cableado][paso] ?? true
 
   const enviar = async () => {
-    if (await solicitud.enviar({ metros, espacio, personas })) setPaso(4)
+    if (await solicitud.enviar({ metros, espacio, personas, cableado })) setPaso(5)
   }
 
   return (
     <div className="bg-white rounded-3xl shadow-2xl shadow-navy/10 border border-gray-100 overflow-hidden">
-      {paso < 4 && <Pasos pasos={pasos} paso={paso} />}
+      {paso < 5 && <Pasos pasos={pasos} paso={paso} />}
 
       <div className="p-6 sm:p-8">
         <AnimatePresence mode="wait">
@@ -143,12 +152,34 @@ export function EstimadorWifi({ onElegirArea }: { onElegirArea?: () => void }) {
               </fieldset>
             )}
 
-            {paso === 3 && <FormularioContacto solicitud={solicitud} onEnviar={enviar} onAtras={() => setPaso(2)} />}
+            {paso === 3 && (
+              <fieldset>
+                <legend className="font-display text-2xl font-bold text-gray-900">¿Hay que hacer el cableado?</legend>
+                <p className="mt-2 text-gray-600">Cada access point va conectado por cable al switch.</p>
+                <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {CABLEADOS.map(({ valor, titulo, detalle, icon: Icon }) => (
+                    <button
+                      key={valor}
+                      type="button"
+                      aria-pressed={cableado === valor}
+                      onClick={() => setCableado(valor)}
+                      className={opcion(cableado === valor)}
+                    >
+                      <Icon className="w-7 h-7 text-brand mb-3" aria-hidden="true" />
+                      <span className="block font-semibold text-gray-900">{titulo}</span>
+                      <span className="block mt-1 text-sm text-gray-600">{detalle}</span>
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            )}
 
-            {paso === 4 && (
+            {paso === 4 && <FormularioContacto solicitud={solicitud} onEnviar={enviar} onAtras={() => setPaso(3)} />}
+
+            {paso === 5 && (
               <Resultado
                 rango={solicitud.rango}
-                descripcion={`Tu red WiFi para ${metros.toLocaleString('es-DO')} m²`}
+                descripcion={`Tu red WiFi para ${metros.toLocaleString('es-DO')} m²${cableado === 'existente' ? ' (equipos e instalación)' : ''}`}
                 aclaracion="Es un estimado orientativo. El precio final depende de la visita técnica (paredes, recorridos del cable, equipos que ya tengas). Te contactaremos pronto para afinarlo."
                 whatsapp={`Hola, hice el estimado de WiFi en la web (${metros} m²) y me gustaría coordinar una visita.`}
               />
@@ -156,7 +187,7 @@ export function EstimadorWifi({ onElegirArea }: { onElegirArea?: () => void }) {
           </motion.div>
         </AnimatePresence>
 
-        {paso < 3 && (
+        {paso < 4 && (
           <Navegacion
             paso={paso}
             puedeSeguir={puedeSeguir}
