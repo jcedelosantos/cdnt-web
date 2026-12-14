@@ -11,6 +11,7 @@ const entradaCctv = z.object({
   camaras: z.number().int().min(1).max(32),
   distancia: z.enum(['corta', 'media', 'larga']),
   instalacion: z.enum(['interior', 'exterior', 'mixta']),
+  cableado: z.enum(['nuevo', 'existente']).optional().default('nuevo'),
 })
 const entradaTelefonia = z.object({
   extensiones: z.number().int().min(1).max(48),
@@ -21,6 +22,7 @@ const entradaWifi = z.object({
   metros: z.number().int().min(50).max(5000),
   espacio: z.enum(['abierto', 'paredes', 'nave']),
   personas: z.enum(['20', '50', '100', '150']),
+  cableado: z.enum(['nuevo', 'existente']).optional().default('nuevo'),
 })
 const entradaFirewall = z.object({
   marca: z.enum(['fortinet', 'aruba']),
@@ -83,7 +85,7 @@ function describir(d: z.infer<typeof schema>) {
     const e = d.entrada
     return {
       servicio: 'Estimador WiFi',
-      resumen: `WiFi: ${e.metros} m², ${ETIQUETA.espacio[e.espacio]}, ${ETIQUETA.personas[e.personas]}`,
+      resumen: `WiFi: ${e.metros} m², ${ETIQUETA.espacio[e.espacio]}, ${ETIQUETA.personas[e.personas]}${e.cableado === 'existente' ? ', ya tiene el cableado' : ''}`,
       detalle: `${e.metros} m²`,
     }
   }
@@ -98,7 +100,7 @@ function describir(d: z.infer<typeof schema>) {
   const e = d.entrada
   return {
     servicio: 'Estimador CCTV',
-    resumen: `CCTV: ${e.camaras} cámaras, distancia ${ETIQUETA.distancia[e.distancia]}, instalación ${ETIQUETA.instalacion[e.instalacion]}`,
+    resumen: `CCTV: ${e.camaras} cámaras, ${e.cableado === 'existente' ? 'ya tiene el cableado' : `distancia ${ETIQUETA.distancia[e.distancia]}`}, instalación ${ETIQUETA.instalacion[e.instalacion]}`,
     detalle: `${e.camaras} cámaras`,
   }
 }
